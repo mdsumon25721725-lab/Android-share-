@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -111,9 +112,10 @@ fun AuthScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .safeDrawingPadding()
                 .widthIn(max = 560.dp)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 24.dp),
+                .padding(horizontal = 20.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(modifier = Modifier.height(16.dp))
@@ -231,28 +233,38 @@ fun AuthScreen(
 
                         Spacer(modifier = Modifier.height(20.dp))
 
-                        // Missing Firebase Configuration Notice (e.g. GitHub APK built without GOOGLE_SERVICES_JSON)
+                        // Missing Firebase Configuration Notice (single clear card — no duplicate error box)
                         if (!firebaseReady) {
                             Surface(
                                 color = MaterialTheme.colorScheme.tertiaryContainer,
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(bottom = 14.dp)
+                                    .padding(bottom = 16.dp)
                                     .testTag("firebase_missing_notice")
                             ) {
-                                Text(
-                                    text = "Firebase কনফিগারেশন (app/google-services.json) এই বিল্ডে যুক্ত নেই। Google Sign-In ও লাইভ চ্যাট চালু করতে GitHub Secrets-এ GOOGLE_SERVICES_JSON যোগ করে আবার বিল্ড করুন, অথবা AI Studio থেকে সরাসরি APK ডাউনলোড করুন।",
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.padding(12.dp),
-                                    textAlign = TextAlign.Center
-                                )
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = "সাইন ইন চালু করতে এক ধাপ বাকি",
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Text(
+                                        text = "GitHub বিল্ডে app/google-services.json ফাইলটি যুক্ত হয়নি। চালু করতে:\n১) AI Studio থেকে সরাসরি APK ডাউনলোড করুন (সবচেয়ে সহজ), অথবা\n২) GitHub → Settings → Secrets → Actions-এ GOOGLE_SERVICES_JSON নামে app/google-services.json-এর কনটেন্ট যোগ করে পুনরায় বিল্ড করুন।",
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        textAlign = TextAlign.Start
+                                    )
+                                }
                             }
-                        }
-
-                        // Error Feedback
-                        if (!errorMessage.isNullOrBlank()) {
+                        } else if (!errorMessage.isNullOrBlank()) {
+                            // Error Feedback (only shown when Firebase is configured)
                             Surface(
                                 color = MaterialTheme.colorScheme.errorContainer,
                                 shape = RoundedCornerShape(14.dp),
@@ -292,7 +304,7 @@ fun AuthScreen(
                                     }
                                 )
                             },
-                            enabled = !isLoading,
+                            enabled = firebaseReady && !isLoading,
                             shape = RoundedCornerShape(18.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary,
