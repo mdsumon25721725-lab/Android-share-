@@ -1,0 +1,297 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isHexHash64(val) {
+      return val is string && val.size() == 64 && val.matches('^[0-9a-f]{64}$');
+    }
+
+    function isHexSalt(val) {
+      return val is string && val.size() >= 16 && val.size() <= 64 && val.matches('^[0-9a-f]+$');
+    }
+
+    function isTimestampBound(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.phoneNumber is string && data.phoneNumber.size() <= 24 &&
+             data.bluetoothName is string && data.bluetoothName.size() <= 80 &&
+             isTimestampBound(data.createdAt) &&
+             isTimestampBound(data.updatedAt);
+    }
+
+    function isValidDirectoryEntry(data) {
+      return data.ownerUid is string && data.ownerUid == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.lookupType is string && data.lookupType in ['phone', 'email'] &&
+             isTimestampBound(data.createdAt) &&
+             isTimestampBound(data.updatedAt);
+    }
+
+    function isValidConversation(data) {
+      return data.participantUids is list &&
+             data.participantUids.size() >= 1 && data.participantUids.size() <= 2 &&
+             data.participantUids[0] is string &&
+             data.initiatorUid is string && data.initiatorUid.size() >= 1 && data.initiatorUid.size() <= 128 &&
+             data.creatorDisplayName is string && data.creatorDisplayName.size() >= 1 && data.creatorDisplayName.size() <= 60 &&
+             data.peerDisplayName is string && data.peerDisplayName.size() >= 1 && data.peerDisplayName.size() <= 60 &&
+             data.contactPhone is string && data.contactPhone.size() <= 24 &&
+             data.contactMethod is string && data.contactMethod in ['phone', 'email', 'bluetooth'] &&
+             data.lastMessage is string && data.lastMessage.size() <= 300 &&
+             data.activeSessionId is string && data.activeSessionId.size() <= 128 &&
+             isTimestampBound(data.createdAt) &&
+             isTimestampBound(data.updatedAt);
+    }
+
+    function isValidChatMessage(data, convId) {
+      return data.conversationId is string && data.conversationId == convId &&
+             data.senderUid is string && data.senderUid == request.auth.uid &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
+             data.participantUids is list &&
+             data.participantUids.size() >= 1 && data.participantUids.size() <= 2 &&
+             data.participantUids[0] is string &&
+             request.auth.uid in data.participantUids &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 500 &&
+             data.messageType is string && data.messageType in ['text', 'call_log', 'code_share', 'session_invite'] &&
+             isTimestampBound(data.createdAt);
+    }
+
+    function isValidShareSession(data) {
+      return data.sessionCode is string && data.sessionCode.size() >= 6 && data.sessionCode.size() <= 16 &&
+             data.sessionCode.matches('^[a-zA-Z0-9]+$') &&
+             data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+             data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 60 &&
+             data.hostChannel is string && data.hostChannel in ['gmail', 'bluetooth'] &&
+             data.hostDeviceLabel is string && data.hostDeviceLabel.size() <= 80 &&
+             data.helperUid is string && data.helperUid.size() <= 128 &&
+             data.helperName is string && data.helperName.size() <= 60 &&
+             isHexSalt(data.pinSalt) &&
+             isHexHash64(data.pinHash) &&
+             isHexSalt(data.verifyCodeSalt) &&
+             isHexHash64(data.verifyCodeHash) &&
+             data.status is string && data.status in ['waiting_helper', 'pin_verified', 'active', 'ended'] &&
+             data.callState is string && data.callState in ['idle', 'ringing', 'connected', 'ended'] &&
+             data.pointerX is number && data.pointerX >= 0.0 && data.pointerX <= 1.0 &&
+             data.pointerY is number && data.pointerY >= 0.0 && data.pointerY <= 1.0 &&
+             data.pointerAction is string && data.pointerAction.size() <= 80 &&
+             data.pointerSeq is int && data.pointerSeq >= 0 && data.pointerSeq <= 1000000 &&
+             data.sharingPaused is bool &&
+             data.frameCount is int && data.frameCount >= 0 && data.frameCount <= 1000000 &&
+             isTimestampBound(data.createdAt) &&
+             isTimestampBound(data.updatedAt);
+    }
+
+    function isValidScreenFrame(data) {
+      return data.hostUid is string && data.hostUid == request.auth.uid &&
+             data.helperUid is string && data.helperUid.size() <= 128 &&
+             data.frameBase64 is string && data.frameBase64.size() >= 1 && data.frameBase64.size() <= 300000 &&
+             data.width is int && data.width >= 1 && data.width <= 2000 &&
+             data.height is int && data.height >= 1 && data.height <= 4000 &&
+             data.frameSeq is int && data.frameSeq >= 0 && data.frameSeq <= 1000000 &&
+             isTimestampBound(data.updatedAt);
+    }
+
+    // --- 1. USERS (STRICTLY OWNER-ONLY PII) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().keys().hasAll(['userId', 'email', 'displayName', 'phoneNumber', 'bluetoothName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'displayName', 'phoneNumber', 'bluetoothName', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'phoneNumber', 'bluetoothName', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // --- 2. DIRECTORY (EXACT-HASH CONTACT LOOKUP, NO LISTING) ---
+    match /directory/{lookupHash} {
+      allow get: if isSignedIn() && isHexHash64(lookupHash);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isHexHash64(lookupHash) &&
+                       incoming().keys().hasAll(['ownerUid', 'displayName', 'lookupType', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerUid', 'displayName', 'lookupType', 'createdAt', 'updatedAt']) &&
+                       isValidDirectoryEntry(incoming());
+
+      allow update: if isSignedIn() &&
+                       isHexHash64(lookupHash) &&
+                       isValidDirectoryEntry(incoming()) &&
+                       existing().ownerUid == request.auth.uid &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().lookupType == existing().lookupType &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isHexHash64(lookupHash) && existing().ownerUid == request.auth.uid;
+    }
+
+    // --- 3. CONVERSATIONS & MESSAGES ---
+    match /conversations/{convId} {
+      allow get: if isSignedIn() && isValidId(convId) && request.auth.uid in existing().participantUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participantUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(convId) &&
+                       incoming().keys().hasAll(['participantUids', 'initiatorUid', 'creatorDisplayName', 'peerDisplayName', 'contactPhone', 'contactMethod', 'lastMessage', 'activeSessionId', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['participantUids', 'initiatorUid', 'creatorDisplayName', 'peerDisplayName', 'contactPhone', 'contactMethod', 'lastMessage', 'activeSessionId', 'createdAt', 'updatedAt']) &&
+                       isValidConversation(incoming()) &&
+                       incoming().initiatorUid == request.auth.uid &&
+                       request.auth.uid in incoming().participantUids;
+
+      allow update: if isSignedIn() &&
+                       isValidId(convId) &&
+                       isValidConversation(incoming()) &&
+                       request.auth.uid in existing().participantUids &&
+                       incoming().initiatorUid == existing().initiatorUid &&
+                       incoming().participantUids == existing().participantUids &&
+                       incoming().contactMethod == existing().contactMethod &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['creatorDisplayName', 'peerDisplayName', 'contactPhone', 'lastMessage', 'activeSessionId', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(convId) && existing().initiatorUid == request.auth.uid;
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(convId) && isValidId(messageId) && request.auth.uid in existing().participantUids;
+        allow list: if isSignedIn() && request.auth.uid in resource.data.participantUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(convId) &&
+                         isValidId(messageId) &&
+                         incoming().keys().hasAll(['conversationId', 'senderUid', 'senderName', 'participantUids', 'text', 'messageType', 'createdAt']) &&
+                         incoming().keys().hasOnly(['conversationId', 'senderUid', 'senderName', 'participantUids', 'text', 'messageType', 'createdAt']) &&
+                         isValidChatMessage(incoming(), convId) &&
+                         exists(/databases/$(database)/documents/conversations/$(convId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/conversations/$(convId)).data.participantUids &&
+                         incoming().participantUids == get(/databases/$(database)/documents/conversations/$(convId)).data.participantUids;
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(convId) && isValidId(messageId) && existing().senderUid == request.auth.uid;
+      }
+    }
+
+    // --- 4. SHARE SESSIONS & LIVE FRAMES ---
+    match /shareSessions/{sessionId} {
+      allow get: if isSignedIn() && isValidId(sessionId) && (
+        existing().hostUid == request.auth.uid ||
+        existing().helperUid == request.auth.uid ||
+        (existing().status == 'waiting_helper' && existing().helperUid == '')
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.hostUid == request.auth.uid ||
+        resource.data.helperUid == request.auth.uid
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(sessionId) &&
+                       incoming().keys().hasAll(['sessionCode', 'hostUid', 'hostName', 'hostChannel', 'hostDeviceLabel', 'helperUid', 'helperName', 'pinSalt', 'pinHash', 'verifyCodeSalt', 'verifyCodeHash', 'status', 'callState', 'pointerX', 'pointerY', 'pointerAction', 'pointerSeq', 'sharingPaused', 'frameCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['sessionCode', 'hostUid', 'hostName', 'hostChannel', 'hostDeviceLabel', 'helperUid', 'helperName', 'pinSalt', 'pinHash', 'verifyCodeSalt', 'verifyCodeHash', 'status', 'callState', 'pointerX', 'pointerY', 'pointerAction', 'pointerSeq', 'sharingPaused', 'frameCount', 'createdAt', 'updatedAt']) &&
+                       isValidShareSession(incoming()) &&
+                       incoming().sessionCode == sessionId &&
+                       incoming().hostUid == request.auth.uid &&
+                       incoming().helperUid == '' &&
+                       incoming().status == 'waiting_helper' &&
+                       incoming().callState == 'idle';
+
+      allow update: if isSignedIn() &&
+                       isValidId(sessionId) &&
+                       isValidShareSession(incoming()) &&
+                       existing().status != 'ended' &&
+                       incoming().sessionCode == existing().sessionCode &&
+                       incoming().hostUid == existing().hostUid &&
+                       incoming().pinSalt == existing().pinSalt &&
+                       incoming().pinHash == existing().pinHash &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action 1: Host manages their own session
+                         (existing().hostUid == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'callState', 'sharingPaused', 'pointerAction', 'frameCount', 'verifyCodeSalt', 'verifyCodeHash', 'updatedAt'])) ||
+                         // Action 2: Helper joins open session after PIN verification
+                         (existing().status == 'waiting_helper' &&
+                           existing().helperUid == '' &&
+                           request.auth.uid != existing().hostUid &&
+                           incoming().helperUid == request.auth.uid &&
+                           incoming().status == 'pin_verified' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['helperUid', 'helperName', 'status', 'updatedAt'])) ||
+                         // Action 3: Paired helper upgrades session after 6-digit verification code match
+                         (existing().helperUid == request.auth.uid &&
+                           existing().status == 'pin_verified' &&
+                           incoming().status == 'active' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+                         // Action 4: Paired helper sends live guidance pointer, call updates, or ends session
+                         (existing().helperUid == request.auth.uid &&
+                           (existing().status == 'pin_verified' || existing().status == 'active') &&
+                           (incoming().status == existing().status || incoming().status == 'ended') &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['pointerX', 'pointerY', 'pointerAction', 'pointerSeq', 'callState', 'status', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(sessionId) && existing().hostUid == request.auth.uid;
+
+      match /frames/{frameId} {
+        allow get: if isSignedIn() && isValidId(sessionId) && isValidId(frameId) && (
+          existing().hostUid == request.auth.uid ||
+          existing().helperUid == request.auth.uid
+        );
+        allow list: if false;
+
+        allow create: if isSignedIn() &&
+                         isValidId(sessionId) &&
+                         isValidId(frameId) &&
+                         incoming().keys().hasAll(['hostUid', 'helperUid', 'frameBase64', 'width', 'height', 'frameSeq', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['hostUid', 'helperUid', 'frameBase64', 'width', 'height', 'frameSeq', 'updatedAt']) &&
+                         isValidScreenFrame(incoming()) &&
+                         exists(/databases/$(database)/documents/shareSessions/$(sessionId)) &&
+                         get(/databases/$(database)/documents/shareSessions/$(sessionId)).data.hostUid == request.auth.uid;
+
+        allow update: if isSignedIn() &&
+                         isValidId(sessionId) &&
+                         isValidId(frameId) &&
+                         isValidScreenFrame(incoming()) &&
+                         existing().hostUid == request.auth.uid &&
+                         incoming().hostUid == existing().hostUid &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['helperUid', 'frameBase64', 'width', 'height', 'frameSeq', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(sessionId) && isValidId(frameId) && existing().hostUid == request.auth.uid;
+      }
+    }
+  }
+}

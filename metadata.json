@@ -1,0 +1,6 @@
+{
+  "name": "ShareCall",
+  "description": "Consent-based calling, phone-number chat, Google account linking, Bluetooth pairing, and code-verified screen sharing support app.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

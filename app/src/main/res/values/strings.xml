@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">ShareCall</string>
+    <string name="notification_channel_screen_share">স্ক্রিন শেয়ার স্ট্যাটাস</string>
+    <string name="auth_badge_safe">সম্মতিভিত্তিক নিরাপদ কল ও স্ক্রিন শেয়ার</string>
+    <string name="auth_headline">নাম্বার চ্যাট, কল ও কোড-যাচাইকৃত স্ক্রিন শেয়ার</string>
+    <string name="auth_subtitle">প্রথমে ফোন নাম্বার বা Gmail দিয়ে চ্যাট করুন। এরপর PIN ও ৬-ডিজিট কোড মিললে নিরাপদে স্ক্রিন শেয়ার ও সাহায্য করুন।</string>
+    <string name="auth_google_button">Google (Gmail) দিয়ে সাইন ইন করুন</string>
+    <string name="auth_privacy_note">আপনার আসল Gmail পাসওয়ার্ড কখনোই চাওয়া বা সংরক্ষণ করা হয় না।</string>
+    <string name="cd_security_shield">নিরাপত্তা শিল্ড</string>
+    <string name="cd_hero_illustration">দুইটি ফোনের নিরাপদ স্ক্রিন শেয়ার সংযোগ</string>
+</resources>

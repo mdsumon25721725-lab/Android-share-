@@ -1,0 +1,135 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile for authenticated Google user containing linked Gmail, phone number, and Bluetooth device label.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "email": { "type": "string", "description": "Verified Gmail address from Google Sign-In." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "phoneNumber": { "type": "string", "description": "Normalized phone number for chat linking." },
+        "bluetoothName": { "type": "string", "description": "Preferred Bluetooth device label for pairing." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "email", "displayName", "phoneNumber", "bluetoothName", "createdAt", "updatedAt"]
+    },
+    "DirectoryEntry": {
+      "title": "DirectoryEntry",
+      "description": "Blind exact-match lookup document keyed by SHA-256 hash of normalized phone number or lowercase email.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "description": "Firebase Auth UID of the account owning this phone/email lookup key." },
+        "displayName": { "type": "string", "description": "Short display name shown when linking a chat." },
+        "lookupType": { "type": "string", "enum": ["phone", "email"], "description": "Type of lookup key." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["ownerUid", "displayName", "lookupType", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Chat thread linking two users by phone number or Gmail before starting calls or screen sharing.",
+      "type": "object",
+      "properties": {
+        "participantUids": { "type": "array", "description": "Bounded list of 1-2 participant UIDs." },
+        "initiatorUid": { "type": "string", "description": "UID of the user who created the chat thread." },
+        "creatorDisplayName": { "type": "string", "description": "Display name of the initiator." },
+        "peerDisplayName": { "type": "string", "description": "Display name of the contacted peer." },
+        "contactPhone": { "type": "string", "description": "Optional phone number associated with this contact." },
+        "contactMethod": { "type": "string", "enum": ["phone", "email", "bluetooth"], "description": "How the contact was linked." },
+        "lastMessage": { "type": "string", "description": "Preview text of the latest chat message." },
+        "activeSessionId": { "type": "string", "description": "Optional linked ShareSession ID." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["participantUids", "initiatorUid", "creatorDisplayName", "peerDisplayName", "contactPhone", "contactMethod", "lastMessage", "activeSessionId", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Immutable chat message inside a conversation with denormalized participantUids for fast rule checks.",
+      "type": "object",
+      "properties": {
+        "conversationId": { "type": "string", "description": "Parent conversation ID." },
+        "senderUid": { "type": "string", "description": "UID of message sender." },
+        "senderName": { "type": "string", "description": "Display name of sender." },
+        "participantUids": { "type": "array", "description": "Denormalized participant UIDs matching parent conversation." },
+        "text": { "type": "string", "description": "Message text content." },
+        "messageType": { "type": "string", "enum": ["text", "call_log", "code_share", "session_invite"], "description": "Semantic message kind." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." }
+      },
+      "required": ["conversationId", "senderUid", "senderName", "participantUids", "text", "messageType", "createdAt"]
+    },
+    "ShareSession": {
+      "title": "ShareSession",
+      "description": "Consent-based screen-share and remote-guidance session protected by salted SHA-256 hashes of a one-time session PIN and a 6-digit verification code.",
+      "type": "object",
+      "properties": {
+        "sessionCode": { "type": "string", "description": "Public 8-char alphanumeric session ID." },
+        "hostUid": { "type": "string", "description": "UID of the user sharing their screen." },
+        "hostName": { "type": "string", "description": "Display name of the host." },
+        "hostChannel": { "type": "string", "enum": ["gmail", "bluetooth"], "description": "Pairing channel selected by host." },
+        "hostDeviceLabel": { "type": "string", "description": "Label of the Gmail account or Bluetooth device." },
+        "helperUid": { "type": "string", "description": "UID of the paired helper, empty until PIN verified." },
+        "helperName": { "type": "string", "description": "Display name of the helper." },
+        "pinSalt": { "type": "string", "description": "Random hex salt for the one-time session PIN." },
+        "pinHash": { "type": "string", "description": "SHA-256 hash of pinSalt + session PIN." },
+        "verifyCodeSalt": { "type": "string", "description": "Random hex salt for the 6-digit consent code." },
+        "verifyCodeHash": { "type": "string", "description": "SHA-256 hash of verifyCodeSalt + 6-digit code." },
+        "status": { "type": "string", "enum": ["waiting_helper", "pin_verified", "active", "ended"], "description": "Session state machine." },
+        "callState": { "type": "string", "enum": ["idle", "ringing", "connected", "ended"], "description": "In-app call signaling state." },
+        "pointerX": { "type": "number", "description": "Normalized X coordinate (0..1) of helper guidance pointer." },
+        "pointerY": { "type": "number", "description": "Normalized Y coordinate (0..1) of helper guidance pointer." },
+        "pointerAction": { "type": "string", "description": "Requested guidance label shown on host device." },
+        "pointerSeq": { "type": "integer", "description": "Monotonic counter for pointer updates." },
+        "sharingPaused": { "type": "boolean", "description": "Whether host has temporarily paused frame sharing." },
+        "frameCount": { "type": "integer", "description": "Number of frames uploaded in this session." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["sessionCode", "hostUid", "hostName", "hostChannel", "hostDeviceLabel", "helperUid", "helperName", "pinSalt", "pinHash", "verifyCodeSalt", "verifyCodeHash", "status", "callState", "pointerX", "pointerY", "pointerAction", "pointerSeq", "sharingPaused", "frameCount", "createdAt", "updatedAt"]
+    },
+    "ScreenFrame": {
+      "title": "ScreenFrame",
+      "description": "Latest JPEG-compressed screen-share frame published by the host while consent is active.",
+      "type": "object",
+      "properties": {
+        "hostUid": { "type": "string", "description": "UID of the host publishing frames." },
+        "helperUid": { "type": "string", "description": "UID of the paired helper authorized to view frames." },
+        "frameBase64": { "type": "string", "description": "Base64-encoded scaled JPEG image." },
+        "width": { "type": "integer", "description": "Image width in pixels." },
+        "height": { "type": "integer", "description": "Image height in pixels." },
+        "frameSeq": { "type": "integer", "description": "Sequence number for latest frame." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on frame write." }
+      },
+      "required": ["hostUid", "helperUid", "frameBase64", "width", "height", "frameSeq", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile strictly readable and writable only by its owner."
+    },
+    "/directory/{lookupHash}": {
+      "schema": { "$ref": "#/entities/DirectoryEntry" },
+      "description": "Exact-match hashed lookup index allowing authenticated users to resolve a known phone number or Gmail without exposing PII or listing."
+    },
+    "/conversations/{convId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Two-party chat threads for talking before calling or starting screen sharing."
+    },
+    "/conversations/{convId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages belonging to a conversation."
+    },
+    "/shareSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/ShareSession" },
+      "description": "Consent-based screen sharing and remote guidance sessions."
+    },
+    "/shareSessions/{sessionId}/frames/{frameId}": {
+      "schema": { "$ref": "#/entities/ScreenFrame" },
+      "description": "Latest live screen frame shared by host with paired helper."
+    }
+  }
+}

@@ -1,11 +1,37 @@
-<div align="center">
+# ShareCall — নিরাপদ কলিং, চ্যাট ও স্ক্রিন শেয়ারিং অ্যাপ
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+ShareCall একটি সম্মতিভিত্তিক (consent-based) Android কলিং, ফোন নাম্বার/Gmail চ্যাট এবং ৬-ডিজিট কোড-যাচাইকৃত স্ক্রিন শেয়ারিং ও রিমোট গাইডেন্স অ্যাপ।
 
-  <h1>Built with AI Studio</h2>
+## মূল ফিচারসমূহ
+- **Google (Gmail) সাইন-ইন**: Jetpack Credential Manager দিয়ে নিরাপদ লগইন (আসল Gmail পাসওয়ার্ড কখনোই চাওয়া বা সংরক্ষণ করা হয় না)।
+- **নাম্বার ও Gmail দিয়ে রিয়েল-টাইম চ্যাট**: কল বা স্ক্রিন শেয়ারের আগে সরাসরি চ্যাট ও ফোন ডায়ালার।
+- **Bluetooth ও Gmail পেয়ারিং**: এককালীন সেশন PIN ও ৬-ডিজিট অনুমোদন কোড ছাড়া স্ক্রিন শেয়ার চালু হয় না।
+- **লাইভ স্ক্রিন শেয়ার ও রিমোট গাইডেন্স**: Android `MediaProjection` দিয়ে লাইভ স্ক্রিন শেয়ার এবং নোটিফিকেশনে এক-ট্যাপে **বন্ধ করুন** বাটন।
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## প্রজেক্ট স্ট্রাকচার
+```text
+.
+├── .github/workflows/build-apk.yml   # GitHub Actions APK বিল্ড অটোমেশন
+├── app/src/main/java/com/example/
+│   ├── MainActivity.kt               # Edge-to-edge UI, Auth gate ও Navigation
+│   ├── auth/GoogleAuthHelper.kt      # Credential Manager Google Sign-In
+│   ├── data/
+│   │   ├── Models.kt                 # Firestore ও UI ডেটা মডেল
+│   │   └── ShareCallRepository.kt    # Firestore চ্যাট ও সেশন রিপোজিটরি
+│   ├── service/ScreenShareService.kt # Foreground MediaProjection সার্ভিস
+│   ├── ui/screens/                   # Auth, Home, Chat, Host, Helper, Profile
+│   ├── ui/theme/                     # Deep Ocean Teal + Hind Siliguri থিম
+│   ├── ui/viewmodel/                 # ShareCallViewModel
+│   └── util/                         # CryptoHelper (SHA-256) ও Error Handler
+├── firestore.rules                   # Zero-trust Firestore সিকিউরিটি রুলস
+├── firestore.test.js                 # সিকিউরিটি রুলস টেস্ট স্যুট
+└── firebase-blueprint.json           # ডেটাবেস স্কিমা ব্লুপ্রিন্ট
+```
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## GitHub থেকে APK বিল্ড করার নিয়ম
+1. নিচের **GitHub** অপশন ব্যবহার করে প্রজেক্টটি আপনার GitHub রিপোজিটরিতে পুশ করুন।
+2. GitHub রিপোজিটরিতে গিয়ে **Actions** ট্যাবে ক্লিক করুন।
+3. **Build ShareCall APK** ওয়ার্কফ্লোটি স্বয়ংক্রিয়ভাবে চালু হবে (অথবা **Run workflow** চাপুন)।
+4. বিল্ড শেষ হলে **Artifacts** অংশ থেকে **`ShareCall-Debug-APK`** ডাউনলোড করে আনজিপ করুন — ভেতরেই `app-debug.apk` পাবেন।
 
-</div>
+> **ঐচ্ছিক Release APK:** রিপোজিটরির **Settings → Secrets and variables → Actions**-এ `KEYSTORE_BASE64`, `STORE_PASSWORD`, ও `KEY_PASSWORD` যোগ করলে ওয়ার্কফ্লো স্বয়ংক্রিয়ভাবে সাইনড Release APK-ও তৈরি করবে।
