@@ -18,6 +18,7 @@ jobs:
   build-apk:
     name: Build Android APK
     runs-on: ubuntu-latest
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
@@ -29,20 +30,17 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Configure pre-installed Android SDK
+      - name: Configure Android SDK 37.0
         shell: bash
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          echo "Using ANDROID_HOME=$SDK_ROOT"
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
 
           mkdir -p "$SDK_ROOT/licenses"
-          # Ensure standard Android SDK license hashes are accepted for Gradle auto-downloads
           printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee\nd56f5187479451eabf01fb78af6dfcb131a6481e\n" > "$SDK_ROOT/licenses/android-sdk-license"
           printf "\n84831b9409646a918e30573bab4c9c91346d8abd\n" > "$SDK_ROOT/licenses/android-sdk-preview-license"
 
-          # Find available sdkmanager without running broken setup-android self-update
           SDKMANAGER=""
           if [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
             SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
@@ -54,26 +52,31 @@ jobs:
           fi
 
           if [ -n "$SDKMANAGER" ]; then
-            echo "Found sdkmanager at: $SDKMANAGER"
+            echo "Using sdkmanager: $SDKMANAGER"
             yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
-            if [ ! -d "$SDK_ROOT/platforms/android-37" ]; then
-              echo "Installing Android SDK platform 37..."
-              "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-37" "build-tools;36.0.0" || \
-                echo "::warning::sdkmanager could not pre-install android-37; Gradle will resolve available SDK components."
+
+            if [ ! -d "$SDK_ROOT/platforms/android-37.0" ]; then
+              echo "Installing platforms;android-37.0 and build-tools;37.0.0..."
+              "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-37.0" "build-tools;37.0.0" || \
+              "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=1 "platforms;android-37.0" "build-tools;37.0.0" || \
+              "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=2 "platforms;android-37.0" "build-tools;37.0.0" || \
+              echo "::warning::Could not pre-install android-37.0 via sdkmanager; Gradle will attempt automatic download."
             fi
           else
-            echo "::warning::sdkmanager not found; relying on pre-installed SDK licenses."
+            echo "::warning::sdkmanager not found; relying on pre-installed SDK."
           fi
 
           echo "sdk.dir=$SDK_ROOT" > local.properties
+          echo "Installed platforms:" && ls -1 "$SDK_ROOT/platforms" || true
+          echo "Installed build-tools:" && ls -1 "$SDK_ROOT/build-tools" || true
 
-      - name: Set up Gradle
+      - name: Set up Gradle 9.3.1
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.3.1"
           cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}
 
-      - name: Prepare debug signing keystore
+      - name: Prepare signing keystore & project check
         shell: bash
         run: |
           if [ -f "debug.keystore.base64" ]; then
@@ -92,21 +95,35 @@ jobs:
             echo "Generated fallback debug.keystore for CI"
           fi
 
-      - name: Select Gradle command
-        shell: bash
-        run: |
+          if [ -f "app/google-services.json" ]; then
+            echo "Found app/google-services.json"
+          else
+            echo "::error::app/google-services.json is missing from the repository!"
+          fi
+
           if [ -f "./gradlew" ] && [ -f "./gradle/wrapper/gradle-wrapper.jar" ]; then
             chmod +x ./gradlew
             echo "GRADLE_CMD=./gradlew" >> "$GITHUB_ENV"
-            echo "Using repository Gradle wrapper (./gradlew)"
+            echo "Using ./gradlew"
           else
             echo "GRADLE_CMD=gradle" >> "$GITHUB_ENV"
-            echo "Repository gradlew not found; using setup-gradle Gradle 9.3.1"
+            echo "Using setup-gradle Gradle 9.3.1"
           fi
 
       - name: Build Debug APK
         shell: bash
-        run: ${GRADLE_CMD} :app:assembleDebug --stacktrace --no-daemon
+        run: |
+          set -o pipefail
+          ${GRADLE_CMD} :app:assembleDebug \
+            --no-daemon \
+            --no-configuration-cache \
+            -Dorg.gradle.jvmargs="-Xmx3072m -Dfile.encoding=UTF-8" \
+            2>&1 | tee gradle-build.log || {
+              echo "========== EXACT BUILD ERROR SUMMARY =========="
+              grep -nE "FAILURE:|What went wrong:|^\* Exception|^[ ]*>[ ]|^e: |error:|Caused by:|OutOfMemoryError|Unresolved reference|Could not find|Failed to find" gradle-build.log | head -n 50 || tail -n 50 gradle-build.log
+              echo "==============================================="
+              exit 1
+            }
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
@@ -126,7 +143,10 @@ jobs:
         run: |
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
-            ${GRADLE_CMD} :app:assembleRelease --stacktrace --no-daemon
+            ${GRADLE_CMD} :app:assembleRelease \
+              --no-daemon \
+              --no-configuration-cache \
+              -Dorg.gradle.jvmargs="-Xmx3072m -Dfile.encoding=UTF-8"
             echo "RELEASE_BUILT=true" >> "$GITHUB_ENV"
           else
             echo "Release signing secrets not set — skipping signed release APK (Debug APK already built)."
