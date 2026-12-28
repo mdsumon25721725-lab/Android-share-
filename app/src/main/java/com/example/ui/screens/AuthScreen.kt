@@ -67,26 +67,29 @@ import com.example.ui.theme.HeroDeepStart
 
 @Composable
 fun AuthScreen(
+    firebaseReady: Boolean = true,
     onAuthSuccess: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val credentialManager = remember(context) { runCatching { CredentialManager.create(context) }.getOrNull() }
 
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var visible by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(firebaseReady) {
         visible = true
-        attemptAutoSignIn(
-            context = context,
-            credentialManager = credentialManager,
-            onAuthSuccess = onAuthSuccess,
-            onUnauthenticated = { },
-            scope = scope
-        )
+        if (firebaseReady) {
+            attemptAutoSignIn(
+                context = context,
+                credentialManager = credentialManager,
+                onAuthSuccess = onAuthSuccess,
+                onUnauthenticated = { },
+                scope = scope
+            )
+        }
     }
 
     val previewPainter = if (LocalInspectionMode.current) {
@@ -227,6 +230,26 @@ fun AuthScreen(
                         }
 
                         Spacer(modifier = Modifier.height(20.dp))
+
+                        // Missing Firebase Configuration Notice (e.g. GitHub APK built without GOOGLE_SERVICES_JSON)
+                        if (!firebaseReady) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.tertiaryContainer,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 14.dp)
+                                    .testTag("firebase_missing_notice")
+                            ) {
+                                Text(
+                                    text = "Firebase কনফিগারেশন (app/google-services.json) এই বিল্ডে যুক্ত নেই। Google Sign-In ও লাইভ চ্যাট চালু করতে GitHub Secrets-এ GOOGLE_SERVICES_JSON যোগ করে আবার বিল্ড করুন, অথবা AI Studio থেকে সরাসরি APK ডাউনলোড করুন।",
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.padding(12.dp),
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
 
                         // Error Feedback
                         if (!errorMessage.isNullOrBlank()) {

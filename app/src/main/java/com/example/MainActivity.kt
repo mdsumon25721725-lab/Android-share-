@@ -53,6 +53,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.auth.isFirebaseReady
+import com.example.auth.safeCurrentUser
 import com.example.auth.signOut
 import com.example.data.AppTab
 import com.example.data.ShareCallRepository
@@ -108,14 +110,21 @@ fun AppContent() {
     val networkOnline by remember(context, retryTick) {
         ConnectivityObserver.observeIsOnline(context)
     }.collectAsStateWithLifecycle(initialValue = ConnectivityObserver.isOnlineNow(context))
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    val firebaseReady = remember(context) { isFirebaseReady(context) }
+    var currentUser by remember(firebaseReady) {
+        mutableStateOf(if (firebaseReady) safeCurrentUser(context) else null)
+    }
 
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
+    DisposableEffect(firebaseReady) {
+        if (!firebaseReady) {
+            return@DisposableEffect onDispose {}
         }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
+        val auth = runCatching { Firebase.auth }.getOrNull() ?: return@DisposableEffect onDispose {}
+        val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+            currentUser = firebaseAuth.currentUser
+        }
+        auth.addAuthStateListener(listener)
+        onDispose { runCatching { auth.removeAuthStateListener(listener) } }
     }
 
     if (!networkOnline) {
@@ -127,7 +136,10 @@ fun AppContent() {
 
     val user = currentUser
     if (user == null) {
-        AuthScreen(onAuthSuccess = { currentUser = Firebase.auth.currentUser })
+        AuthScreen(
+            firebaseReady = firebaseReady,
+            onAuthSuccess = { currentUser = safeCurrentUser(context) }
+        )
     } else {
         key(user.uid) {
             AuthenticatedShareCallApp(
@@ -149,7 +161,7 @@ private fun AuthenticatedShareCallApp(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val credentialManager = remember(context) { runCatching { CredentialManager.create(context) }.getOrNull() }
 
     val vm: ShareCallViewModel = viewModel(
         key = currentUserId,

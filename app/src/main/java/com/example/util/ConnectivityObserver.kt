@@ -11,18 +11,24 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 
 object ConnectivityObserver {
 
-    fun isOnlineNow(context: Context): Boolean {
+    fun isOnlineNow(context: Context): Boolean = try {
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return false
         val activeNetwork = cm.activeNetwork ?: return false
         val capabilities = cm.getNetworkCapabilities(activeNetwork) ?: return false
         val hasInternet = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
         val isValidated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-        return hasInternet && isValidated
+        hasInternet && isValidated
+    } catch (_: Exception) {
+        false
     }
 
     fun observeIsOnline(context: Context): Flow<Boolean> = callbackFlow {
         val appContext = context.applicationContext
-        val cm = appContext.getSystemService(ConnectivityManager::class.java)
+        val cm = try {
+            appContext.getSystemService(ConnectivityManager::class.java)
+        } catch (_: Exception) {
+            null
+        }
         if (cm == null) {
             trySend(false)
             close()
@@ -52,9 +58,16 @@ object ConnectivityObserver {
             }
         }
 
-        cm.registerDefaultNetworkCallback(callback)
+        val registered = try {
+            cm.registerDefaultNetworkCallback(callback)
+            true
+        } catch (_: Exception) {
+            false
+        }
         awaitClose {
-            runCatching { cm.unregisterNetworkCallback(callback) }
+            if (registered) {
+                runCatching { cm.unregisterNetworkCallback(callback) }
+            }
         }
     }.distinctUntilChanged()
 }
