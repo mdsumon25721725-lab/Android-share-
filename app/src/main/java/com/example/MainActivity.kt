@@ -63,9 +63,11 @@ import com.example.ui.screens.ChatScreen
 import com.example.ui.screens.HelperConnectScreen
 import com.example.ui.screens.HomeDashboardScreen
 import com.example.ui.screens.HostShareScreen
+import com.example.ui.screens.NoInternetScreen
 import com.example.ui.screens.SettingsProfileScreen
 import com.example.ui.theme.ShareCallTheme
 import com.example.ui.viewmodel.ShareCallViewModel
+import com.example.util.ConnectivityObserver
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
@@ -101,6 +103,11 @@ private val navItems = listOf(
 
 @Composable
 fun AppContent() {
+    val context = LocalContext.current
+    var retryTick by remember { mutableStateOf(0) }
+    val networkOnline by remember(context, retryTick) {
+        ConnectivityObserver.observeIsOnline(context)
+    }.collectAsStateWithLifecycle(initialValue = ConnectivityObserver.isOnlineNow(context))
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
 
     DisposableEffect(Unit) {
@@ -109,6 +116,13 @@ fun AppContent() {
         }
         Firebase.auth.addAuthStateListener(listener)
         onDispose { Firebase.auth.removeAuthStateListener(listener) }
+    }
+
+    if (!networkOnline) {
+        NoInternetScreen(
+            onRetry = { retryTick += 1 }
+        )
+        return
     }
 
     val user = currentUser

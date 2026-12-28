@@ -8,4 +8,10 @@
     <string name="auth_privacy_note">আপনার আসল Gmail পাসওয়ার্ড কখনোই চাওয়া বা সংরক্ষণ করা হয় না।</string>
     <string name="cd_security_shield">নিরাপত্তা শিল্ড</string>
     <string name="cd_hero_illustration">দুইটি ফোনের নিরাপদ স্ক্রিন শেয়ার সংযোগ</string>
+    <string name="cd_no_internet">ইন্টারনেট সংযোগ বিচ্ছিন্ন</string>
+    <string name="no_internet_title">ইন্টারনেট সংযোগ নেই</string>
+    <string name="no_internet_body">রিয়েল-টাইম কল, চ্যাট এবং লাইভ স্ক্রিন শেয়ারের জন্য ইন্টারনেট অথবা Wi-Fi চালু রাখা বাধ্যতামূলক।</string>
+    <string name="no_internet_notice">ইন্টারনেট বা Wi-Fi ছাড়া এই অ্যাপে প্রবেশ করা যাবে না।</string>
+    <string name="no_internet_retry">আবার চেষ্টা করুন</string>
+    <string name="no_internet_open_settings">ইন্টারনেট / Wi-Fi চালু করুন</string>
 </resources>
