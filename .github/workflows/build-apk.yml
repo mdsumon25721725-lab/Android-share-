@@ -70,6 +70,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
+          gradle-version: "9.3.1"
           cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}
 
       - name: Prepare debug signing keystore
@@ -91,11 +92,21 @@ jobs:
             echo "Generated fallback debug.keystore for CI"
           fi
 
-      - name: Ensure Gradle wrapper is executable
-        run: chmod +x ./gradlew
+      - name: Select Gradle command
+        shell: bash
+        run: |
+          if [ -f "./gradlew" ] && [ -f "./gradle/wrapper/gradle-wrapper.jar" ]; then
+            chmod +x ./gradlew
+            echo "GRADLE_CMD=./gradlew" >> "$GITHUB_ENV"
+            echo "Using repository Gradle wrapper (./gradlew)"
+          else
+            echo "GRADLE_CMD=gradle" >> "$GITHUB_ENV"
+            echo "Repository gradlew not found; using setup-gradle Gradle 9.3.1"
+          fi
 
       - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace --no-daemon
+        shell: bash
+        run: ${GRADLE_CMD} :app:assembleDebug --stacktrace --no-daemon
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
@@ -115,7 +126,7 @@ jobs:
         run: |
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
-            ./gradlew :app:assembleRelease --stacktrace --no-daemon
+            ${GRADLE_CMD} :app:assembleRelease --stacktrace --no-daemon
             echo "RELEASE_BUILT=true" >> "$GITHUB_ENV"
           else
             echo "Release signing secrets not set — skipping signed release APK (Debug APK already built)."
