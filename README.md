@@ -37,4 +37,6 @@ ShareCall একটি সম্মতিভিত্তিক (consent-based) A
 3. **Build ShareCall APK** ওয়ার্কফ্লোটি স্বয়ংক্রিয়ভাবে চালু হবে (অথবা **Run workflow** চাপুন)।
 4. বিল্ড শেষ হলে **Artifacts** অংশ থেকে **`ShareCall-Debug-APK`** ডাউনলোড করে আনজিপ করুন — ভেতরেই `app-debug.apk` পাবেন।
 
-> **ঐচ্ছিক Release APK:** রিপোজিটরির **Settings → Secrets and variables → Actions**-এ `KEYSTORE_BASE64`, `STORE_PASSWORD`, ও `KEY_PASSWORD` যোগ করলে ওয়ার্কফ্লো স্বয়ংক্রিয়ভাবে সাইনড Release APK-ও তৈরি করবে।
+> **Google সাইন-ইন ও রিয়েল-টাইম চ্যাট চালু রাখতে:** রিপোজিটরির **Settings → Secrets and variables → Actions**-এ `GOOGLE_SERVICES_JSON` নামে AI Studio-র `app/google-services.json` ফাইলের পুরো কনটেন্ট যোগ করলে GitHub বিল্ডেও আসল Google সাইন-ইন ও চ্যাট পুরোপুরি কাজ করবে। (না দিলেও APK এরর ছাড়াই বিল্ড হবে।)
+>
+> **ঐচ্ছিক Release APK:** একইভাবে `KEYSTORE_BASE64`, `STORE_PASSWORD`, ও `KEY_PASSWORD` যোগ করলে ওয়ার্কফ্লো সাইনড Release APK-ও তৈরি করবে।
